@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>Diaphragm valve → pressure tank · model-based control</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --line: #e2e5ea;
+    --line-strong: #cdd2d9;
+    --text: #1f2328;
+    --muted: #6b7280;
+    --amber: #e8932b;
+    --amber-ink: #7a4a08;
+    --amber-bg: #fdf3e3;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  sub { font-size: 8px; line-height: 0; }
+
+  #scene, #labels { position: fixed; inset: 0; }
+  #labels { z-index: 1; pointer-events: none; }
+
+  /* ---------- 3D callouts ---------- */
+  .lbl {
+    display: flex; align-items: baseline; gap: 5px; white-space: nowrap;
+    font: 500 11px/1 var(--sans); color: #262a30;
+    text-shadow: 0 0 3px var(--bg), 0 0 5px var(--bg), 0 0 8px var(--bg);
+  }
+  .lbl .v { font: 400 10.5px/1 var(--mono); color: #555d68; }
+
+  /* ---------- panels ---------- */
+  .panel {
+    position: fixed; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(23, 28, 36, .05), 0 8px 24px rgba(23, 28, 36, .05);
+  }
+
+  #bar { top: 16px; left: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-width: calc(100vw - 32px); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; }
+  .title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+  .title span { color: var(--muted); font-weight: 400; }
+  .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; background: #f1f2f5; border: 1px solid var(--line); border-radius: 8px; }
+  .seg button {
+    border: 0; background: transparent; color: #3d434c; padding: 7px 11px; border-radius: 6px;
+    font: 500 12.5px/1 var(--sans); white-space: nowrap; cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .seg button:hover { background: #e6e9ed; }
+  .seg button.on, .seg button.on:hover { background: var(--text); color: #fff; }
+  .law { font: 400 11px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
+    border: 1px solid var(--line-strong); border-radius: 7px; background: #fff; color: var(--text);
+    font: 500 12.5px/1 var(--sans); cursor: pointer; white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .btn:hover { background: #f5f6f8; }
+  .btn:active { background: #eceef1; }
+  .btn svg { display: block; flex: none; }
+  .btn .num { font: 500 11.5px/1 var(--mono); }
+  .btn.dist.on, .btn.dist.on:hover { background: var(--amber-bg); border-color: var(--amber); color: var(--amber-ink); }
+  .btn.play { min-width: 88px; justify-content: center; background: var(--text); border-color: var(--text); color: #fff; }
+  .btn.play:hover { background: #343a43; }
+  .btn.play:active { background: #272c33; }
+
+  .chk { display: inline-flex; align-items: center; gap: 7px; padding: 0 2px; font: 500 12px/1 var(--sans); color: #3d434c; cursor: pointer; user-select: none; }
+  .chk input {
+    appearance: none; -webkit-appearance: none; position: relative; width: 14px; height: 14px; margin: 0;
+    border: 1.5px solid var(--line-strong); border-radius: 4px; background: #fff; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .chk input:checked { background: var(--text); border-color: var(--text); }
+  .chk input:checked::after {
+    content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 8px;
+    border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+
+  #plotBox { right: 16px; bottom: 16px; padding: 10px 10px 8px; }
+  #readout { display: flex; justify-content: space-between; padding: 0 2px 8px; font: 500 11px/1 var(--sans); color: var(--muted); white-space: nowrap; }
+  #readout .r { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 5px; }
+  #readout .v { font: 500 12px/1 var(--mono); color: var(--text); }
+  #plot { display: block; }
+
+  #fallback {
+    position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none;
+    max-width: 340px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    font-size: 13px; line-height: 1.5; text-align: center;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="scene"></div>
+  <div id="labels"></div>
+
+  <div class="panel" id="bar">
+    <div class="head">
+      <div class="title">Diaphragm valve <span>→</span> pressure tank</div>
+      <div class="law" id="law">u = 50 kPa</div>
+    </div>
+    <div class="seg" id="seg">
+      <button data-mode="ol" class="on">Open-Loop</button>
+      <button data-mode="sf">State Feedback + N̄</button>
+      <button data-mode="ia">Integral Action</button>
+    </div>
+    <div class="row">
+      <button class="btn dist" id="btnDist">Disturbance q<sub>out</sub><span class="num">0.002 kg/s</span></button>
+      <label class="chk"><input type="checkbox" id="chkAuto" checked /><span>Auto 10 s step</span></label>
+    </div>
+    <div class="row">
+      <button class="btn play" id="btnPlay" title="Play / Pause (Space)">
+        <svg id="icoPlay" width="10" height="10" viewBox="0 0 10 10" style="display:none"><path d="M2 1.2v7.6L8.6 5z" fill="currentColor"/></svg>
+        <svg id="icoPause" width="10" height="10" viewBox="0 0 10 10"><path d="M2 1.2h2.3v7.6H2zM5.7 1.2H8v7.6H5.7z" fill="currentColor"/></svg>
+        <span id="btnPlayText">Pause</span>
+      </button>
+      <button class="btn" id="btnReset" title="Reset (R)">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        <span>Reset</span>
+      </button>
+      <label class="chk"><input type="checkbox" id="chkLabels" checked /><span>Labels</span></label>
+    </div>
+  </div>
+
+  <div class="panel" id="plotBox">
+    <div id="readout">
+      <span class="r"><span>t</span><span class="v" id="vT">0.00</span><span>s</span></span>
+      <span class="r"><span>P<sub>o</sub></span><span class="v" id="vP">0.000</span><span>kPa</span></span>
+      <span class="r"><span>X</span><span class="v" id="vX">0.0</span><span>mm</span></span>
+    </div>
+    <canvas id="plot"></canvas>
+  </div>
+
+  <div id="fallback">Three.js could not be loaded from the CDN.<br />Check the network connection and reload the page.</div>
+
+<script>
+  setTimeout(() => { if (!window.__dvs3d) document.getElementById('fallback').style.display = 'block'; }, 8000);
+</script>
+
+<!-- ============================================================
+     MODEL & CONTROL  -  pure JavaScript, no DOM, no Three.js
+     ============================================================ -->
+<script id="model-code">
+const DVS = (() => {
+  const PARAMS = Object.freeze({
+    A_d: 0.02,     // diaphragm area          [m^2]
+    m:   0.5,      // stem mass               [kg]
+    B:   15,       // viscous damping         [N s/m]
+    k:   2500,     // spring stiffness        [N/m]
+    K_v: 0.0027,   // inlet flow gain         [(kg/s)/m]
+    K_o: 0.001,    // outlet discharge gain   [(kg/s)/m]
+    C:   5e-5,     // tank capacitance        [m s^2/kg]
+    V:   0.05,     // tank volume             [m^3]
+    R:   287,      // gas constant            [J/(kg K)]
+    C_p: 1005,     // specific heat           [J/(kg K)]
+    m_0: 0.12,     // nominal air mass        [kg]
+    T_0: 298.15,   // nominal temperature     [K]
+  });
+  const { A_d, m, B, k, K_v, K_o, C, V, R, C_p, m_0, T_0 } = PARAMS;
+
+  const DT     = 0.002;   // RK4 fixed step                 [s]
+  const R_REF  = 50000;   // reference pressure r           [Pa]
+  const U_OL   = 50000;   // open-loop pilot pressure       [Pa]
+  const Q_STEP = 0.002;   // outlet mass-flow disturbance   [kg/s]
+  const T_STEP = 10;      // auto disturbance time          [s]
+
+  // x = [X, X_dot, P_o, T_o]^T ,  u = P_i ,  d = q_out
+  const A_mat = [
+    [0, 1, 0, 0],
+    [-k / m, -B / m, 0, 0],
+    [K_v / C, 0, 0, 0],
+    [0, 0, (V + R * T_0 * K_o) / (m_0 * C_p), -R / C_p],
+  ];
+  const B_vec = [0, A_d / m, 0, 0];
+  const B_d   = [0, 0, -1 / C, 0];
+  const C_Po  = [0, 0, 1, 0];
+
+  /* ---------------- dense-matrix helpers ---------------- */
+  const zeros = (r, c) => Array.from({ length: r }, () => new Array(c).fill(0));
+  const eye = (n) => { const I = zeros(n, n); for (let i = 0; i < n; i++) I[i][i] = 1; return I; };
+  const matMul = (A, Bm) => {
+    const p = Bm[0].length, q = Bm.length;
+    return A.map(row => Array.from({ length: p }, (_, j) => {
+      let s = 0; for (let l = 0; l < q; l++) s += row[l] * Bm[l][j]; return s;
+    }));
+  };
+  const matAdd = (A, Bm) => A.map((row, i) => row.map((v, j) => v + Bm[i][j]));
+  const matScale = (A, c) => A.map(row => row.map(v => v * c));
+  const matVec = (A, v) => A.map(row => row.reduce((s, a, j) => s + a * v[j], 0));
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+
+  const matInv = (A) => {
+    const n = A.length;
+    let scale = 0; A.forEach(r => r.forEach(v => { scale = Math.max(scale, Math.abs(v)); }));
+    const I = eye(n);
+    const M = A.map((row, i) => [...row, ...I[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) <= 1e-14 * scale) throw new Error('matInv: singular matrix');
+      [M[c], M[p]] = [M[p], M[c]];
+      const piv = M[c][c];
+      for (let j = 0; j < 2 * n; j++) M[c][j] /= piv;
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c];
+        if (f === 0) continue;
+        for (let j = 0; j < 2 * n; j++) M[r][j] -= f * M[c][j];
+      }
+    }
+    return M.map(row => row.slice(n));
+  };
+
+  /* ---------------- polynomial tools ---------------- */
+  // Ascending coefficients of prod(s - p); real whenever the pole set is closed under conjugation.
+  const polyFromPoles = (poles) => {
+    let re = [1], im = [0];
+    for (const [pr, pi] of poles) {
+      const nr = new Array(re.length + 1).fill(0), ni = new Array(re.length + 1).fill(0);
+      for (let i = 0; i < re.length; i++) {
+        nr[i + 1] += re[i];                                  //  s * old
+        ni[i + 1] += im[i];
+        nr[i] += -(pr * re[i] - pi * im[i]);                 // -p * old
+        ni[i] += -(pr * im[i] + pi * re[i]);
+      }
+      re = nr; im = ni;
+    }
+    if (Math.max(...im.map(Math.abs)) > 1e-9) throw new Error('polyFromPoles: non-real result');
+    return re;
+  };
+
+  // Characteristic polynomial of A, ascending with leading 1 (Faddeev-LeVerrier).
+  const charPoly = (A) => {
+    const n = A.length, I = eye(n);
+    let Mk = zeros(n, n), ck = 1;
+    const c = [1];
+    for (let i = 1; i <= n; i++) {
+      Mk = matAdd(matMul(A, Mk), matScale(I, ck));
+      const AM = matMul(A, Mk);
+      ck = -AM.reduce((s, row, r) => s + row[r], 0) / i;
+      c.push(ck);
+    }
+    return c.slice(1).reverse().concat(1);
+  };
+
+  /* ---------------- Ackermann pole placement ---------------- */
+  // K = [0 ... 0 1] * Cm^-1 * phi_d(A),   Cm = [B, AB, ..., A^(n-1) B]
+  const ackermann = (A, Bv, poles) => {
+    const n = A.length;
+    const a = polyFromPoles(poles);                 // phi_d(s) = s^n + a[n-1] s^(n-1) + ... + a[0]
+    const Cm = zeros(n, n);
+    let col = Bv.slice();
+    for (let i = 0; i < n; i++) {
+      for (let r = 0; r < n; r++) Cm[r][i] = col[r];
+      col = matVec(A, col);
+    }
+    let phi = eye(n);                               // phi_d(A) by Horner's rule
+    for (let i = n - 1; i >= 0; i--) phi = matAdd(matMul(phi, A), matScale(eye(n), a[i]));
+    return matMul(matInv(Cm), phi)[n - 1];
+  };
+
+  /* ---------------- controller design ---------------- */
+  const POLES_SF = [[-0.5714, 0.2765], [-0.5714, -0.2765], [-15, 69], [-15, -69]];
+  const POLES_IA = [...POLES_SF, [-1.5, 0]];
+
+  const K_SF = ackermann(A_mat, B_vec, POLES_SF);
+  const Acl  = A_mat.map((row, i) => row.map((v, j) => v - B_vec[i] * K_SF[j]));
+  const NBAR = -1 / dot(C_Po, matVec(matInv(Acl), B_vec));
+
+  // Augmented plant, xi_dot = r - P_o
+  const n = A_mat.length;
+  const A_aug = A_mat.map(row => [...row, 0]).concat([[...C_Po.map(c => -c), 0]]);
+  const B_aug = [...B_vec, 0];
+  const K_AUG = ackermann(A_aug, B_aug, POLES_IA);
+  const K_X = K_AUG.slice(0, n);      // u = -K_X x + K_I xi
+  const K_I = -K_AUG[n];
+
+  /* ---------------- plant + RK4 ---------------- */
+  const MODES = ['ol', 'sf', 'ia'];
+
+  class Sim {
+    constructor(mode = 'ol', dt = DT) { this.dt = dt; this.reset(mode); }
+    reset(mode = this.mode) {
+      if (!MODES.includes(mode)) throw new Error('unknown mode ' + mode);
+      this.mode = mode;
+      this.t = 0;
+      this.x = [0, 0, 0, 0];
+      this.xi = 0;          // integral state
+      this.qOut = 0;
+      this.u = this.control(this.x, this.xi);
+    }
+    control(x, xi) {
+      if (this.mode === 'ol') return U_OL;
+      if (this.mode === 'sf') return -dot(K_SF, x) + NBAR * R_REF;
+      return -dot(K_X, x) + K_I * xi;
+    }
+    deriv(x, xi) {
+      const u = this.control(x, xi);
+      const dx = matVec(A_mat, x);
+      for (let i = 0; i < dx.length; i++) dx[i] += B_vec[i] * u + B_d[i] * this.qOut;
+      return [dx, this.mode === 'ia' ? R_REF - x[2] : 0, u];
+    }
+    step() {
+      const h = this.dt, x = this.x, xi = this.xi;
+      const adv = (k, ki, f) => [x.map((v, i) => v + f * k[i]), xi + f * ki];
+      const [k1, k1i] = this.deriv(x, xi);
+      const [x2, xi2] = adv(k1, k1i, h / 2); const [k2, k2i] = this.deriv(x2, xi2);
+      const [x3, xi3] = adv(k2, k2i, h / 2); const [k3, k3i] = this.deriv(x3, xi3);
+      const [x4, xi4] = adv(k3, k3i, h);     const [k4, k4i] = this.deriv(x4, xi4);
+      for (let i = 0; i < x.length; i++) x[i] += h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+      this.xi += h / 6 * (k1i + 2 * k2i + 2 * k3i + k4i);
+      this.t += h;
+      this.u = this.control(x, this.xi);
+    }
+  }
+
+  /* ---------------- closed-loop verification ---------------- */
+  const designCheck = () => {
+    const Aia = A_aug.map((row, i) => row.map((v, j) => v - B_aug[i] * K_AUG[j]));
+    const worst = (cl, poles) => {
+      const want = polyFromPoles(poles), got = charPoly(cl);
+      return Math.max(...got.map((g, i) => Math.abs(g - want[i]))) / Math.max(...want.map(Math.abs));
+    };
+    return { sfCoeffError: worst(Acl, POLES_SF), iaCoeffError: worst(Aia, POLES_IA), openLoopPoly: charPoly(A_mat) };
+  };
+
+  /* ---------------- headless runs (console self-check, offline verification) ---------------- */
+  function runHeadless(mode, tEnd, stepAt = null, dt = DT) {
+    const sim = new Sim(mode, dt), steps = Math.round(tEnd / dt);
+    const t = [0], p = [0], X = [0], u = [sim.u];
+    for (let i = 1; i <= steps; i++) {
+      if (stepAt !== null && sim.qOut === 0 && sim.t >= stepAt - 1e-9) sim.qOut = Q_STEP;
+      sim.step();
+      t.push(sim.t); p.push(sim.x[2]); X.push(sim.x[0]); u.push(sim.u);
+    }
+    return { t, p, X, u };
+  }
+  const since = (o, t0, fn, init) => { let a = init; for (let i = 0; i < o.t.length; i++) if (o.t[i] >= t0) a = fn(a, o.p[i]); return a; };
+  const lastOutside = (o, band) => { let last = 0; for (let i = 0; i < o.t.length; i++) if (Math.abs(o.p[i] - R_REF) > band) last = o.t[i]; return last; };
+  const peakAbs = (a) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const err = (o) => o.p[o.p.length - 1] - R_REF;
+
+  const metrics = () => {
+    const sf = runHeadless('sf', 20), ia = runHeadless('ia', 20);
+    const sfStep = runHeadless('sf', 60, T_STEP), iaStep = runHeadless('ia', 60, T_STEP);
+    const ol = runHeadless('ol', 20), olStep = runHeadless('ol', 40, T_STEP);
+    const closed = (o) => ({
+      settling2pct_s: lastOutside(o, 0.02 * R_REF),
+      settling5pct_s: lastOutside(o, 0.05 * R_REF),
+      overshoot_pct: (o.p.reduce((m, v) => Math.max(m, v), -Infinity) / R_REF - 1) * 100,
+      peakAbsX_m: peakAbs(o.X), peakAbsU_Pa: peakAbs(o.u),
+      errAtEnd_Pa: err(o),
+    });
+    return {
+      sf: closed(sf),
+      ia: closed(ia),
+      sfWithStep: { ...closed(sfStep), steadyErr_Pa: err(sfStep), Xss_m: sfStep.X[sfStep.X.length - 1] },
+      iaWithStep: {
+        ...closed(iaStep),
+        dip_Pa: since(iaStep, T_STEP, Math.min, Infinity) - R_REF,
+        maxAbsErrAfter30s_Pa: since(iaStep, 30, (m, v) => Math.max(m, Math.abs(v - R_REF)), 0),
+        steadyErr_Pa: err(iaStep),
+        Xss_m: iaStep.X[iaStep.X.length - 1], uss_Pa: iaStep.u[iaStep.u.length - 1],
+      },
+      ol: { Xss_m: ol.X[ol.X.length - 1], PoAt20s_Pa: ol.p[ol.p.length - 1], PoSlope_PaPerS: ol.p[ol.p.length - 1] / 20 },
+      olWithStep: { PoAt40s_Pa: olStep.p[olStep.p.length - 1], slopeAfterStep_PaPerS: (olStep.p[olStep.p.length - 1] - olStep.p[Math.round(11 / DT)]) / 29 },
+    };
+  };
+
+  return {
+    PARAMS, DT, R_REF, U_OL, Q_STEP, T_STEP, MODES,
+    A_mat, B_vec, B_d, C_Po, A_aug, B_aug,
+    POLES_SF, POLES_IA, K_SF, NBAR, K_X, K_I, K_AUG,
+    matMul, matVec, matInv, polyFromPoles, charPoly, ackermann, Sim, designCheck, metrics,
+  };
+})();
+</script>
+
+<!-- ============================================================
+     3D SCENE, UI, PLOT
+     ============================================================ -->
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const { DT, R_REF, Q_STEP, T_STEP } = DVS;
+const K_v = DVS.PARAMS.K_v;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const SANS = css('--sans'), MONO = css('--mono');
+const R_KPA = R_REF / 1000;
+
+/* ------------------------------------------------------------------
+   1. Visual scales.
+   The model is linear in deviation variables and its gains are extreme:
+   a 50 kPa step in P_o needs X in the kilometres and P_i in the hundreds
+   of MPa. Every drawn quantity is therefore a monotone, saturating map
+   of the solver state; the callouts always show the true values.
+   ------------------------------------------------------------------ */
+const VX = -2.2;             // valve axis (scene x)
+const TX = 2.4;              // tank axis
+const L_VIS = 0.28;          // scene stroke reached as tanh(X / X_VIS) → ±1
+const X_VIS = 0.5;           // stem travel [m] at which the stroke reaches 76 %
+const P_FULL = 1e5;          // pilot pressure [Pa] giving the full chamber tint
+const Q_FULL = 0.0027;       // flow [kg/s] giving full particle speed (= K_v · 1 m)
+const V_MAX = 2.4;           // full particle speed [scene units/s]
+const Y_RIM = 1.525;         // diaphragm rim height
+const SEAT_BORE = 0.30;      // seat bore radius
+const PIPE_X0 = -5.6, PIPE_X1 = 5.6;
+
+/* ---------- 2. renderer, scene, camera, light ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('scene').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f5f7);
+
+const FOV = 22;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls, {
+  enableDamping: true, dampingFactor: 0.08, minDistance: 3, maxDistance: 70,
+  minPolarAngle: 0.12, maxPolarAngle: 1.72, rotateSpeed: 0.7,
+});
+let userMoved = false;
+controls.addEventListener('start', () => { userMoved = true; });
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.pointerEvents = 'none';
+$('labels').appendChild(labelRenderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dce1, 1.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(4.5, 9, 7.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 1, far: 40 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2),
+  new THREE.ShadowMaterial({ color: 0x20242b, opacity: 0.15 }),
+);
+ground.position.y = -1.9;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* ---------- 3. materials ---------- */
+const std = (color, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
+const HATCH = 0.09;          // scene units per hatch tile
+function hatchTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fcfdfe';
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#a2abb6';
+  g.lineWidth = 3;
+  for (let i = -64; i < 128; i += 16) {
+    g.beginPath(); g.moveTo(i - 0.5, 64.5); g.lineTo(i + 64.5, -0.5); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+const DS = { side: THREE.DoubleSide };
+const M = {
+  housing: std(0xe8eaee, 0.78, DS),
+  body:    std(0xd7dbe1, 0.78, DS),
+  pipe:    std(0xcfd3d9, 0.72, DS),
+  flange:  std(0xb9bfc8, 0.6),
+  seat:    std(0xaab1bc, 0.6, DS),
+  dark:    std(0x30353d, 0.85, DS),
+  steel:   std(0x838b96, 0.38, { metalness: 0.25 }),
+  cut:     std(0xcfd4db, 0.85, { map: hatchTexture() }),
+  wall:    std(0xf3f5f8, 0.45, { ...DS, transparent: true, opacity: 0.42, depthWrite: false }),
+  pilot:   std(0xf1f3f5, 1, { ...DS, transparent: true, opacity: 0.55, depthWrite: false }),
+  air:     std(0xdde4ec, 1, { ...DS, transparent: true, opacity: 0.62, depthWrite: false }),
+};
+const PALE = new THREE.Color(0xdde4ec), BLUE = new THREE.Color(0x1d6fd2), AMBER = new THREE.Color(0xe8932b);
+const PILOT_LO = new THREE.Color(0xf1f3f5), PILOT_HI = new THREE.Color(0x2a9187);
+
+/* ---------- 4. sectioned geometry helpers ---------- */
+const EPS = 0.0004;          // section faces sit a hair in front of the z = 0 cut
+const halfCylY = (r, h) => new THREE.CylinderGeometry(r, r, h, 64, 1, true, Math.PI / 2, Math.PI);
+const halfDiscY = (r) => new THREE.CircleGeometry(r, 64, 0, Math.PI).rotateX(-Math.PI / 2);
+const halfRingY = (rIn, rOut) => new THREE.RingGeometry(rIn, rOut, 64, 1, 0, Math.PI).rotateX(-Math.PI / 2);
+
+function section(w, h) {     // hatched rectangle on the cut plane
+  const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / HATCH, uv.getY(i) * h / HATCH);
+  return g;
+}
+function add(parent, geo, mat, x = 0, y = 0, z = 0, shadow = true) {
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = shadow;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+// Thick-walled half cylinder about y, open toward the viewer (+z), with hatched section faces.
+function halfShell(parent, r, yBot, yTop, t, mat, shadow = true) {
+  const h = yTop - yBot, yc = (yTop + yBot) / 2;
+  add(parent, halfCylY(r, h), mat, 0, yc, 0, shadow);
+  add(parent, halfCylY(r - t, h), mat, 0, yc, 0, shadow);
+  for (const s of [1, -1]) add(parent, section(t, h), M.cut, s * (r - t / 2), yc, EPS, false);
+}
+// Thick half annulus about y; rIn = 0 gives a solid half disc.
+function halfSlab(parent, rIn, rOut, yBot, yTop, mat, shadow = true) {
+  const h = yTop - yBot, yc = (yTop + yBot) / 2, cap = rIn > 0 ? halfRingY(rIn, rOut) : halfDiscY(rOut);
+  add(parent, halfCylY(rOut, h), mat, 0, yc, 0, shadow);
+  if (rIn > 0) add(parent, halfCylY(rIn, h), mat, 0, yc, 0, shadow);
+  add(parent, cap, mat, 0, yTop, 0, shadow);
+  add(parent, cap, mat, 0, yBot, 0, shadow);
+  const w = rOut - rIn;
+  for (const s of [1, -1]) add(parent, section(w, h), M.cut, s * (rIn + w / 2), yc, EPS, false);
+}
+function halfPipe(parent, r, t, x0, x1, y) {
+  const L = x1 - x0, xc = (x0 + x1) / 2;
+  for (const rr of [r, r - t]) add(parent, halfCylY(rr, L).rotateZ(Math.PI / 2), M.pipe, xc, y, 0);
+  for (const s of [1, -1]) add(parent, section(L, t), M.cut, xc, y + s * (r - t / 2), EPS, false);
+}
+function flange(parent, x, y) {
+  add(parent, new THREE.CylinderGeometry(0.19, 0.19, 0.07, 48).rotateZ(Math.PI / 2), M.flange, x, y, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + i * Math.PI / 2;
+    add(parent, new THREE.CylinderGeometry(0.018, 0.018, 0.115, 10).rotateZ(Math.PI / 2), M.steel, x, y + 0.145 * Math.sin(a), 0.145 * Math.cos(a));
+  }
+}
+// Translucent half cylinder of "air" seen through the cut.
+function airVolume(parent, r, yBot, yTop, mat, bottom) {
+  const h = yTop - yBot, yc = (yTop + yBot) / 2;
+  const g = new THREE.Group();
+  parent.add(g);
+  const mk = (geo, order, y, z) => { const m = add(g, geo, mat, 0, y, z, false); m.renderOrder = order; return m; };
+  mk(halfCylY(r, h), 3, yc, 0);
+  mk(halfDiscY(r), 3, yTop, 0);
+  if (bottom) mk(halfDiscY(r), 3, yBot, 0);
+  mk(new THREE.PlaneGeometry(2 * r, h), 4, yc, -0.004);
+  return g;
+}
+
+/* ---------- 5. build the rig (left → right: supply, valve, tank, outlet) ---------- */
+const rig = new THREE.Group();
+scene.add(rig);
+const valve = new THREE.Group(); valve.position.x = VX; rig.add(valve);
+const tank = new THREE.Group(); tank.position.x = TX; rig.add(tank);
+
+// valve body, seat, bonnet
+halfShell(valve, 0.62, -0.85, 0.60, 0.045, M.body);
+halfSlab(valve, 0, 0.62, -0.85, -0.805, M.body);
+halfSlab(valve, 0.085, 0.62, 0.555, 0.60, M.body);
+halfSlab(valve, SEAT_BORE, 0.575, -0.04, 0.04, M.seat);
+halfSlab(valve, 0.085, 0.80, 0.60, 0.68, M.housing);
+// spring housing and diaphragm clamp ring
+halfShell(valve, 0.72, 0.68, 1.49, 0.045, M.housing);
+halfSlab(valve, 0.085, 0.675, 0.68, 0.74, M.housing);
+halfSlab(valve, 0.62, 0.80, 1.49, 1.56, M.housing);
+// pilot chamber (dome) and pilot port
+halfShell(valve, 0.72, 1.56, 2.26, 0.045, M.housing);
+halfSlab(valve, 0.12, 0.72, 2.215, 2.26, M.housing);
+halfShell(valve, 0.12, 2.26, 2.62, 0.03, M.pipe);
+add(valve, new THREE.CylinderGeometry(0.165, 0.165, 0.07, 48), M.flange, 0, 2.655, 0);
+airVolume(valve, 0.672, 1.56, 2.213, M.pilot, false);
+
+// moving assembly: diaphragm plate, stem, plug (shown whole, as shafts are in a section view)
+const mover = new THREE.Group();
+valve.add(mover);
+add(mover, new THREE.CylinderGeometry(0.40, 0.40, 0.05, 64), M.dark, 0, -0.03, 0);
+add(mover, new THREE.CylinderGeometry(0.055, 0.055, 1.61, 24), M.steel, 0, 0.665, 0);
+add(mover, new THREE.CylinderGeometry(0.235, 0.235, 0.10, 48), M.dark, 0, -0.09, 0);
+add(mover, new THREE.CylinderGeometry(0.07, SEAT_BORE + 0.005, 0.10, 64), M.dark, 0, 0.01, 0);
+
+// pressure tank
+halfShell(tank, 0.95, -1.20, 1.50, 0.05, M.wall, false);
+halfSlab(tank, 0, 0.95, 1.45, 1.50, M.wall, false);
+halfSlab(tank, 0, 0.95, -1.20, -1.15, M.wall, false);
+tank.traverse((o) => { if (o.isMesh && o.material === M.wall) o.renderOrder = 2; });
+halfSlab(tank, 0.95, 1.02, -0.585, -0.515, M.housing);
+halfSlab(tank, 0.95, 1.02, 0.815, 0.885, M.housing);
+airVolume(tank, 0.90, -1.145, 1.445, M.air, true);
+
+// piping
+const Y_IN = 0.30, Y_MID = -0.55, Y_OUT = -0.90;
+halfPipe(rig, 0.12, 0.03, PIPE_X0, VX - 0.62, Y_IN);
+halfPipe(rig, 0.12, 0.03, VX + 0.62, TX - 0.95, Y_MID);
+halfPipe(rig, 0.12, 0.03, TX + 0.95, PIPE_X1, Y_OUT);
+const endRing = new THREE.RingGeometry(0.09, 0.12, 24, 1, -Math.PI / 2, Math.PI).rotateY(Math.PI / 2);
+add(rig, endRing, M.pipe, PIPE_X0, Y_IN, 0);
+add(rig, endRing, M.pipe, PIPE_X1, Y_OUT, 0);
+for (const [x, y] of [[VX - 0.585, Y_IN], [VX + 0.585, Y_MID], [TX - 0.915, Y_MID], [TX + 0.985, Y_OUT]]) flange(rig, x, y);
+
+/* ---------- 5a. flexible diaphragm (whole disc, centre follows the stroke) ---------- */
+class Diaphragm {
+  constructor(r, rings = 10, segs = 96) {
+    this.rho = new Float32Array((rings + 1) * (segs + 1));
+    const pos = new Float32Array(this.rho.length * 3), idx = [];
+    for (let i = 0; i <= rings; i++) for (let j = 0; j <= segs; j++) {
+      const a = 2 * Math.PI * j / segs, rr = r * i / rings, v = i * (segs + 1) + j;
+      pos[3 * v] = rr * Math.cos(a); pos[3 * v + 2] = rr * Math.sin(a);
+      this.rho[v] = i / rings;
+    }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
+      const a = i * (segs + 1) + j, b = a + segs + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    this.pos = pos;
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.geo.setIndex(idx);
+    this.mesh = new THREE.Mesh(this.geo, M.dark);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.update(0);
+  }
+  update(d) {
+    for (let v = 0; v < this.rho.length; v++) this.pos[3 * v + 1] = -d * (0.5 + 0.5 * Math.cos(Math.PI * this.rho[v]));
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.computeVertexNormals();
+  }
+}
+const diaphragm = new Diaphragm(0.675);
+diaphragm.mesh.position.y = Y_RIM;
+valve.add(diaphragm.mesh);
+
+/* ---------- 5b. helical spring (analytic tube, rebuilt in place) ---------- */
+class Spring {
+  constructor(R, wire, turns, segs = 300, radial = 10) {
+    Object.assign(this, { R, wire, turns, segs, radial });
+    const nv = (segs + 1) * (radial + 1);
+    this.pos = new Float32Array(nv * 3);
+    this.nor = new Float32Array(nv * 3);
+    const idx = [];
+    for (let i = 0; i < segs; i++) for (let j = 0; j < radial; j++) {
+      const a = i * (radial + 1) + j, b = a + radial + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.geo.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3));
+    this.geo.setIndex(idx);
+    this.mesh = new THREE.Mesh(this.geo, M.steel);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+  update(yBot, yTop) {
+    const { R, wire, turns, segs, radial, pos, nor } = this, H = yTop - yBot;
+    const pitch = H / (2 * Math.PI * turns), tl = Math.hypot(R, pitch);
+    for (let i = 0; i <= segs; i++) {
+      const th = 2 * Math.PI * turns * i / segs, c = Math.cos(th), s = Math.sin(th), cy = yBot + H * i / segs;
+      const tx = -s * R / tl, ty = pitch / tl, tz = c * R / tl;      // unit tangent of the helix
+      const bx = ty * s, by = tz * c - tx * s, bz = -ty * c;          // tangent x radial
+      for (let j = 0; j <= radial; j++) {
+        const ph = 2 * Math.PI * j / radial, cp = Math.cos(ph), sp = Math.sin(ph);
+        const nx = c * cp + bx * sp, ny = by * sp, nz = s * cp + bz * sp;
+        const v = 3 * (i * (radial + 1) + j);
+        pos[v] = R * c + wire * nx; pos[v + 1] = cy + wire * ny; pos[v + 2] = R * s + wire * nz;
+        nor[v] = nx; nor[v + 1] = ny; nor[v + 2] = nz;
+      }
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.attributes.normal.needsUpdate = true;
+  }
+}
+const spring = new Spring(0.40, 0.034, 5.5);
+valve.add(spring.mesh);
+
+/* ---------- 5c. flow particles: speed is q, direction is sign(q) ---------- */
+function samplePath(pts, radii) {           // polyline with circular-arc fillets
+  const out = [pts[0].slice()];
+  const push = (x, y) => { const l = out[out.length - 1]; if (Math.hypot(l[0] - x, l[1] - y) > 1e-6) out.push([x, y]); };
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], [cx, cy] = pts[i + 1];
+    const lin = Math.hypot(bx - ax, by - ay), lout = Math.hypot(cx - bx, cy - by);
+    const ux = (bx - ax) / lin, uy = (by - ay) / lin, vx = (cx - bx) / lout, vy = (cy - by) / lout;
+    const turn = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    if (Math.abs(turn) < 1e-9) { push(bx, by); continue; }
+    const rho = Math.min(radii[i] ?? 0, 0.45 * lin, 0.45 * lout), td = rho * Math.tan(Math.abs(turn) / 2), sg = Math.sign(turn);
+    const t1x = bx - ux * td, t1y = by - uy * td;
+    const ox = t1x - uy * sg * rho, oy = t1y + ux * sg * rho;
+    const a0 = Math.atan2(t1y - oy, t1x - ox), a1 = Math.atan2(by + vy * td - oy, bx + vx * td - ox);
+    let da = a1 - a0;
+    if (sg > 0 && da < 0) da += 2 * Math.PI;
+    if (sg < 0 && da > 0) da -= 2 * Math.PI;
+    const steps = Math.max(3, Math.ceil(Math.abs(da) * rho / 0.015));
+    for (let s = 0; s <= steps; s++) {
+      const a = a0 + da * s / steps;
+      push(ox + rho * Math.cos(a), oy + rho * Math.sin(a));
+    }
+  }
+  push(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+  return out;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+const _pt = { p: new THREE.Vector3(), t: new THREE.Vector3() }, _dir = new THREE.Vector3();
+class Flow {
+  constructor(count, color) {
+    this.n = count;
+    this.mesh = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.04, 0.15, 14),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.5 }),
+      count,
+    );
+    this.mesh.frustumCulled = false;
+    this.s0 = 0;
+    rig.add(this.mesh);
+  }
+  setPath(pts, radii) {
+    const p = samplePath(pts, radii), cum = new Float64Array(p.length);
+    for (let i = 1; i < p.length; i++) cum[i] = cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    this.pts = p; this.cum = cum; this.len = cum[cum.length - 1];
+  }
+  at(s, out) {
+    const { pts, cum } = this;
+    let lo = 0, hi = cum.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= s) lo = mid; else hi = mid; }
+    const a = pts[lo], b = pts[hi], seg = cum[hi] - cum[lo] || 1, f = (s - cum[lo]) / seg;
+    out.p.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 0);
+    out.t.set((b[0] - a[0]) / seg, (b[1] - a[1]) / seg, 0);
+  }
+  update(dt, q, size, fadeIn, fadeOut) {
+    const { n, len } = this;
+    const v = V_MAX * clamp(q / Q_FULL, -1, 1);
+    this.s0 = (((this.s0 + v * dt) % len) + len) % len;
+    const vis = clamp(Math.abs(q) / 1.2e-4, 0, 1) * size;
+    const sgn = Math.sign(v) || 1;                    // at rest keep pointing downstream
+    const fade = (f) => (f > 0 ? clamp(f, 0, 1) : 1);
+    for (let i = 0; i < n; i++) {
+      let s = this.s0 + i * len / n;
+      if (s >= len) s -= len;
+      this.at(s, _pt);
+      _dir.copy(_pt.t).multiplyScalar(sgn);
+      const sc = vis * fade(s / fadeIn) * fade((len - s) / fadeOut);
+      _q.setFromUnitVectors(UP, _dir);
+      _m.compose(_pt.p, _q, _s.set(sc, sc, sc));
+      this.mesh.setMatrixAt(i, _m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+const flowIn = new Flow(20, 0x1d6fd2);
+const flowOut = new Flow(8, 0x4b525c);
+flowOut.setPath([[TX + 0.05, Y_OUT], [PIPE_X1, Y_OUT]], [0, 0]);
+
+// Inlet route: supply pipe → seat annulus → outlet chamber → tank. The stretch through the
+// seat follows the plug, and the particles shrink with the opening so they never pierce the seat.
+function inletPath(d) {
+  const a = Math.abs(d);
+  const yG = -0.04 - Math.min(a, 0.4) / 2;
+  const rObs = d >= 0 ? (d <= 0.2 ? 0.305 - 1.175 * d : Math.max(0.055, 0.07 - 0.075 * (d - 0.2)))
+                      : 0.235 * clamp((0.08 - a) / 0.0133, 0, 1);
+  const rP = (SEAT_BORE + rObs) / 2, rho = Math.min(0.07, 0.04 + a);
+  return {
+    pts: [[PIPE_X0, Y_IN], [VX + rP, Y_IN], [VX + rP, yG], [VX + 0.40, yG], [VX + 0.40, Y_MID], [TX + 0.60, Y_MID]],
+    radii: [0, 0.10, rho, rho, 0.10, 0],
+    size: clamp((SEAT_BORE - rObs - 0.012) / 0.085, 0, 1),
+  };
+}
+
+/* ---------- 5d. callouts ---------- */
+const labelRoot = new THREE.Group();
+scene.add(labelRoot);
+const leaderPts = [];
+function callout(sym, at, from, gap) {
+  const el = document.createElement('div');
+  el.className = 'lbl';
+  el.innerHTML = `<span>${sym}</span><span class="v"></span>`;
+  const o = new CSS2DObject(el);
+  o.position.set(...at);
+  labelRoot.add(o);
+  leaderPts.push(...from, at[0] + gap[0], at[1] + gap[1], 0);
+  return el.querySelector('.v');
+}
+const MINUS = (s) => s.replace('-', '−');
+const fmtP = (p) => {                              // Pa, adaptive unit
+  const a = Math.abs(p), s = p < 0 ? '−' : '';
+  if (a >= 1e6) return s + (a / 1e6).toFixed(2) + ' MPa';
+  if (a >= 1e5) return s + (a / 1e3).toFixed(1) + ' kPa';
+  if (a >= 1e3) return s + (a / 1e3).toFixed(2) + ' kPa';
+  return s + a.toFixed(a >= 1 ? 1 : 2) + ' Pa';
+};
+const fmtQ = (q) => {                              // kg/s, 3 significant digits
+  const a = Math.abs(q);
+  if (a < 1e-9) return '0';
+  return MINUS(q.toFixed(Math.min(6, Math.max(0, 2 - Math.floor(Math.log10(a))))));
+};
+const fmtX = (x) => {                              // m → mm
+  const mm = x * 1000;
+  return MINUS(Math.abs(mm) >= 9999.5 ? Math.round(mm).toLocaleString('en-US') : mm.toFixed(1));
+};
+const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
+const lbl = {
+  pi:   callout('P<sub>i</sub>',   [VX, 2.98, 0],      [VX, 2.69, 0],       [0, -0.14, 0]),
+  x:    callout('X',               [VX + 1.42, 1.12, 0], [VX + 0.72, 1.12, 0], [-0.46, 0, 0]),
+  qin:  callout('q<sub>in</sub>',  [-4.25, 0.80, 0],   [-4.25, 0.42, 0],    [0, -0.14, 0]),
+  po:   callout('P<sub>o</sub>',   [TX, 1.93, 0],      [TX, 1.50, 0],       [0, -0.14, 0]),
+  qout: callout('q<sub>out</sub>', [4.55, -0.42, 0],   [4.55, -0.78, 0],    [0, -0.14, 0]),
+};
+const leaders = new THREE.LineSegments(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(leaderPts, 3)),
+  new THREE.LineBasicMaterial({ color: 0x7d858f }),
+);
+scene.add(leaders);
+
+/* ---------- 6. simulation state + UI ---------- */
+const sim = new DVS.Sim('ol');
+const LAW = { ol: 'u = 50 kPa', sf: 'u = −Kx + N̄·r', ia: 'u = −K<sub>x</sub>x + K<sub>i</sub>ξ' };
+let mode = 'ol', playing = true, autoFired = false, stepCount = 0;
+let pathD = Infinity;                        // stroke the inlet route was last built for
+
+const segBtns = [...document.querySelectorAll('#seg button')];
+const chkAuto = $('chkAuto'), btnDist = $('btnDist');
+const plot = { buf: [], ev: [], yLo: 0, yHi: 1, fresh: true };
+
+const sample = () => { plot.buf.push(sim.t, sim.x[2] / 1000); if (plot.buf.length > 5200) plot.buf.splice(0, 600); };
+function setDisturbance(on) {
+  if ((sim.qOut > 0) === on) return;
+  sim.qOut = on ? Q_STEP : 0;
+  plot.ev.push({ t: sim.t, on });
+  btnDist.classList.toggle('on', on);
+}
+function resetRun() {
+  sim.reset(mode);
+  autoFired = false;
+  pathD = Infinity;
+  plot.buf.length = 0;
+  plot.ev.length = 0;
+  plot.fresh = true;
+  btnDist.classList.remove('on');
+  sample();
+}
+function setMode(m) {
+  mode = m;
+  segBtns.forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  $('law').innerHTML = LAW[m];
+  resetRun();
+}
+function setPlaying(p) {
+  playing = p;
+  $('icoPlay').style.display = p ? 'none' : '';
+  $('icoPause').style.display = p ? '' : 'none';
+  $('btnPlayText').textContent = p ? 'Pause' : 'Play';
+  clock.getDelta();
+}
+segBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+btnDist.addEventListener('click', () => setDisturbance(sim.qOut === 0));
+$('btnReset').addEventListener('click', resetRun);
+$('btnPlay').addEventListener('click', () => setPlaying(!playing));
+$('chkLabels').addEventListener('change', (e) => {
+  $('labels').style.display = e.target.checked ? '' : 'none';
+  leaders.visible = e.target.checked;
+});
+window.addEventListener('keydown', (e) => {       // Space / R shortcuts, unless a control has focus
+  if (/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+  else if (e.code === 'KeyR') resetRun();
+});
+
+/* ---------- 7. plot ---------- */
+const plotCv = $('plot'), pctx = plotCv.getContext('2d');
+const WIN = 20, MIN_SPAN = 0.1;                      // window [s], smallest y-span [kPa]
+const PH = 160;
+let PW = 360;
+function sizePlot() {
+  PW = Math.max(240, Math.min(360, window.innerWidth - 56));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  plotCv.width = Math.round(PW * dpr);
+  plotCv.height = Math.round(PH * dpr);
+  plotCv.style.width = PW + 'px';
+  plotCv.style.height = PH + 'px';
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const niceStep = (x) => { const e = 10 ** Math.floor(Math.log10(x)), f = x / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+
+// The y-span fits what is on screen, so the open-loop ramp and the ±30 Pa steady-state
+// offsets are both readable. The reference is always in range in the closed-loop modes.
+function fitY(dt) {
+  const b = plot.buf, t0 = Math.max(sim.t, WIN) - WIN;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = b.length - 2; i >= 0; i -= 2) {
+    if (b[i] < t0) break;
+    if (b[i + 1] < lo) lo = b[i + 1];
+    if (b[i + 1] > hi) hi = b[i + 1];
+  }
+  if (!isFinite(lo)) { lo = hi = 0; }
+  if (mode !== 'ol') { lo = Math.min(lo, R_KPA); hi = Math.max(hi, R_KPA); }
+  if (hi - lo < MIN_SPAN) { const c = (hi + lo) / 2; lo = c - MIN_SPAN / 2; hi = c + MIN_SPAN / 2; }
+  const pad = 0.08 * (hi - lo);
+  lo -= pad; hi += pad;
+  if (plot.fresh) { plot.yLo = lo; plot.yHi = hi; plot.fresh = false; return; }
+  const k = 1 - Math.exp(-dt * 5);                   // expand at once, zoom in smoothly
+  plot.yLo = Math.min(lo, plot.yLo + (lo - plot.yLo) * k);
+  plot.yHi = Math.max(hi, plot.yHi + (hi - plot.yHi) * k);
+}
+
+function drawPlot(dt) {
+  fitY(dt);
+  const c = pctx;
+  c.clearRect(0, 0, PW, PH);
+  const L = 44, R = 10, T = 17, B = 19, w = PW - L - R, h = PH - T - B;
+  const t1 = Math.max(sim.t, WIN), t0 = t1 - WIN;
+  const sx = (t) => L + w * (t - t0) / WIN, sy = (p) => T + h * (plot.yHi - p) / (plot.yHi - plot.yLo);
+  const px = (v) => Math.round(v) + 0.5;
+
+  c.fillStyle = '#fbfcfd';
+  c.fillRect(L, T, w, h);
+  c.lineWidth = 1;
+  c.strokeStyle = '#eceef2';
+  c.font = '10px ' + MONO;
+  c.fillStyle = '#8a919b';
+  const step = niceStep((plot.yHi - plot.yLo) / 4), dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let v = Math.ceil(plot.yLo / step - 1e-9) * step; v <= plot.yHi + 1e-9; v += step) {
+    const y = px(sy(v));
+    c.beginPath(); c.moveTo(L, y); c.lineTo(L + w, y); c.stroke();
+    c.fillText(v.toFixed(dec), L - 6, y);
+  }
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  for (let t = Math.ceil(t0 / 5 - 1e-9) * 5; t <= t1 + 1e-9; t += 5) {
+    const x = px(sx(t));
+    c.beginPath(); c.moveTo(x, T); c.lineTo(x, T + h); c.stroke();
+    c.fillText(String(Math.round(t)), x, T + h + 6);
+  }
+
+  c.save();
+  c.beginPath(); c.rect(L, T, w, h); c.clip();
+  // disturbance intervals
+  let on = null;
+  const band = (a, b) => {
+    const xa = sx(a);
+    c.fillStyle = 'rgba(232,147,43,0.10)';
+    c.fillRect(xa, T, sx(b) - xa, h);
+    c.strokeStyle = '#d67d19';
+    c.beginPath(); c.moveTo(px(xa), T); c.lineTo(px(xa), T + h); c.stroke();
+  };
+  for (const e of plot.ev) { if (e.on) on = e.t; else if (on !== null) { band(on, e.t); on = null; } }
+  if (on !== null) band(on, sim.t);
+  // reference
+  const refIn = R_KPA >= plot.yLo && R_KPA <= plot.yHi;
+  c.setLineDash([4, 4]);
+  c.strokeStyle = '#8b93a0';
+  const ye = px(refIn ? sy(R_KPA) : R_KPA > plot.yHi ? T : T + h);
+  c.beginPath(); c.moveTo(L, ye); c.lineTo(refIn ? L + w : L + 40, ye); c.stroke();
+  c.setLineDash([]);
+  // trace
+  const b = plot.buf;
+  c.strokeStyle = '#1d6fd2';
+  c.lineWidth = 1.6; c.lineJoin = 'round'; c.lineCap = 'round';
+  c.beginPath();
+  for (let i = 0, started = false; i < b.length; i += 2) {
+    if (b[i] < t0 - 0.05) continue;
+    if (!started) { c.moveTo(sx(b[i]), sy(b[i + 1])); started = true; }
+    else c.lineTo(sx(b[i]), sy(b[i + 1]));
+  }
+  c.stroke();
+  c.fillStyle = '#1d6fd2';
+  c.beginPath(); c.arc(sx(sim.t), sy(sim.x[2] / 1000), 2.4, 0, 2 * Math.PI); c.fill();
+  c.restore();
+
+  c.font = '500 10px ' + SANS;
+  c.fillStyle = '#8a919b';
+  c.textBaseline = 'alphabetic';
+  if (!refIn) {                                      // reference is off-scale: say which way
+    const up = R_KPA > plot.yHi;
+    c.textAlign = 'left'; c.textBaseline = up ? 'top' : 'bottom';
+    c.fillText('r = 50 kPa ' + (up ? '↑' : '↓'), L + 46, up ? T + 2 : T + h - 2);
+  }
+  const tw = c.measureText('P').width;
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.fillText('P', L, T - 6);
+  c.font = '500 7.5px ' + SANS;
+  c.fillText('o', L + tw, T - 3);
+  c.font = '500 10px ' + SANS;
+  c.fillText(' (kPa)', L + tw + c.measureText('o').width, T - 6);
+  c.textAlign = 'right';
+  c.fillText('t (s)', L + w, T - 6);
+}
+
+/* ---------- 8. per-frame update ---------- */
+const vT = $('vT'), vP = $('vP'), vX = $('vX');
+const tmpColor = new THREE.Color();
+function updateScene(dt) {
+  const X = sim.x[0], Po = sim.x[2], u = sim.u;
+  const d = L_VIS * Math.tanh(X / X_VIS);
+  const qIn = K_v * X;
+
+  // mechanism: stroke, diaphragm, spring
+  mover.position.y = -d;
+  diaphragm.update(d);
+  spring.update(0.74, Y_RIM - d - 0.055);
+
+  // flows
+  if (Math.abs(d - pathD) > 0.002) {
+    pathD = d;
+    const p = inletPath(d);
+    flowIn.setPath(p.pts, p.radii);
+    flowIn.size = p.size;
+  }
+  flowIn.update(dt, qIn, flowIn.size || 0, 0.3, 0.5);
+  flowOut.update(dt, sim.qOut, 1, 0.5, 0);
+
+  // pressures
+  M.pilot.color.copy(PILOT_LO).lerp(PILOT_HI, clamp(u / P_FULL, 0, 1));
+  if (Po <= R_REF) tmpColor.copy(PALE).lerp(BLUE, clamp(Po / R_REF, 0, 1));
+  else tmpColor.copy(BLUE).lerp(AMBER, clamp((Po - R_REF) / 1e4, 0, 1));   // 50 → 60 kPa: blue → amber
+  M.air.color.copy(tmpColor);
+
+  // callouts + readout
+  setText(lbl.pi, fmtP(u));
+  setText(lbl.x, fmtX(X) + ' mm');
+  setText(lbl.qin, fmtQ(qIn) + ' kg/s');
+  setText(lbl.po, (Po / 1000).toFixed(2) + ' kPa');
+  setText(lbl.qout, fmtQ(sim.qOut) + ' kg/s');
+  setText(vT, sim.t.toFixed(2));
+  setText(vP, MINUS((Po / 1000).toFixed(3)));
+  setText(vX, fmtX(X));
+}
+
+/* ---------- 9. framing, loop ---------- */
+const CAM_DIR = new THREE.Vector3(0.12, 0.22, 1).normalize();
+const SCENE_W = 11.5, SCENE_Y0 = -1.24, SCENE_H = 4.34;   // rig extent incl. callouts and tank base
+function frameScene() {
+  const W = window.innerWidth, H = window.innerHeight, ppuW = Math.max(40, W - 48) / SCENE_W;
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));   // window may have moved to another display
+  renderer.setSize(W, H);
+  labelRenderer.setSize(W, H);
+  sizePlot();
+  if (userMoved) return;
+  // Fit the rig between the control bar and the plot panel. The valve may rise beside the bar
+  // (rather than below it) once its left edge has cleared the bar horizontally.
+  const barR = $('bar').getBoundingClientRect().right, barB = $('bar').getBoundingClientRect().bottom;
+  const plotT = $('plotBox').getBoundingClientRect().top;
+  const top = (W / 2 + (VX - 0.85) * ppuW >= barR + 14) ? 14 : barB + 16;
+  const bot = plotT - 16;
+  const ppu = Math.min(ppuW, Math.max(120, bot - top) / SCENE_H);
+  const dist = H / (2 * ppu * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+  const yMid = SCENE_Y0 + SCENE_H / 2;
+  const centre = top + (bot - top) / 2;
+  controls.target.set(0, yMid - (H / 2 - centre) / ppu, 0);
+  camera.position.copy(controls.target).addScaledVector(CAM_DIR, dist);
+  controls.update();
+}
+window.addEventListener('resize', frameScene);
+frameScene();
+
+const clock = new THREE.Clock();
+let acc = 0;
+function animate() {
+  try {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (playing) {
+      acc += dt;
+      for (let n = 0; acc >= DT && n < 40; n++) {
+        if (chkAuto.checked && !autoFired && sim.t >= T_STEP - 1e-9) { autoFired = true; setDisturbance(true); }
+        sim.step();
+        acc -= DT;
+        if (++stepCount % 5 === 0) sample();
+      }
+      if (acc >= DT) acc = 0;                         // fell behind: drop the backlog, don't spiral
+    }
+    updateScene(dt);
+    drawPlot(dt);
+    controls.update();
+    renderer.render(scene, camera);
+    labelRenderer.render(scene, camera);
+  } catch (err) {                                     // never fail into a silent blank canvas
+    renderer.setAnimationLoop(null);
+    console.error(err);
+    const fb = $('fallback');
+    fb.textContent = 'The simulation stopped: ' + err.message;
+    fb.style.display = 'block';
+  }
+}
+renderer.setAnimationLoop(animate);
+window.__dvs3d = true;
+$('fallback').style.display = 'none';               // in case the "CDN unreachable" notice already fired
+
+// Design + closed-loop verification, same code path as the simulation (open the console).
+setTimeout(() => {
+  const chk = DVS.designCheck(), met = DVS.metrics();
+  const n = (v) => Number(v.toFixed(4));
+  const o = (x) => JSON.stringify(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? n(v) : v])));
+  console.groupCollapsed('Diaphragm valve → tank · pole-placement check');
+  console.log('K   (state feedback) =', DVS.K_SF.map(n), '   Nbar =', n(DVS.NBAR));
+  console.log('K_x (integral)       =', DVS.K_X.map(n), '   K_i =', n(DVS.K_I));
+  console.log('closed-loop char. polynomial vs requested poles, relative error:  SF', chk.sfCoeffError.toExponential(1), '  IA', chk.iaCoeffError.toExponential(1));
+  console.log('open loop          ', o(met.ol), o(met.olWithStep));
+  console.log('state feedback     ', o(met.sf));
+  console.log('state fbk + q_out  ', o(met.sfWithStep));
+  console.log('integral           ', o(met.ia));
+  console.log('integral + q_out   ', o(met.iaWithStep));
+  console.groupEnd();
+}, 2000);
+</script>
+</body>
+</html>
