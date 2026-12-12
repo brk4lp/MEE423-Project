@@ -39,8 +39,8 @@ sys = ss(A, B, C, D);
 
 ### Ekran Görüntüleri
 
-![MATLAB Matris Tanımlama](1.png)
-*Şekil 1.1: Durum uzayı matrislerinin ($A, B, C, D$) ve sistemin MATLAB Command Window üzerinde tanımlanması (`1.png`).*
+![MATLAB Matris Tanımlama](<Ekran Görüntüleri/1.png>)
+*Şekil 1.1: Durum uzayı matrislerinin ($A, B, C, D$) ve sistemin MATLAB Command Window üzerinde tanımlanması (`Ekran Görüntüleri/1.png`).*
 
 ### Slayt İçin Özet
 
@@ -69,11 +69,11 @@ step(sys)
 
 ### Ekran Görüntüleri
 
-![Açık Çevrim Özdeğerleri](2.png)
-*Şekil 2.1: `eig(A)` komutu ile açık çevrim kutuplarının hesaplanması ve $s = 0$ kutbunun tespiti (`2.png`).*
+![Açık Çevrim Özdeğerleri](<Ekran Görüntüleri/2.png>)
+*Şekil 2.1: `eig(A)` komutu ile açık çevrim kutuplarının hesaplanması ve $s = 0$ kutbunun tespiti (`Ekran Görüntüleri/2.png`).*
 
-![Açık Çevrim Basamak Tepkisi](3.png)
-*Şekil 2.2: 4'lü Açık Çevrim Basamak Tepkisi (`step(sys)`). Eğriler sabit bir değere oturmayıp rampa şeklinde sonsuza gitmektedir (`3.png`).*
+![Açık Çevrim Basamak Tepkisi](<Ekran Görüntüleri/3.png>)
+*Şekil 2.2: 4'lü Açık Çevrim Basamak Tepkisi (`step(sys)`). Eğriler sabit bir değere oturmayıp rampa şeklinde sonsuza gitmektedir (`Ekran Görüntüleri/3.png`).*
 
 ### Slayt İçin Özet
 
@@ -121,14 +121,14 @@ step(sys_cl)
 
 ### Ekran Görüntüleri
 
-![Kontrol Edilebilirlik ve Kutup Yerleştirme Kodu](4.png)
-*Şekil 3.1: `rank(ctrb(A, B)) = 4` doğrulaması ve `place` komutu ile kapalı çevrim kurulumu (`4.png`).*
+![Kontrol Edilebilirlik ve Kutup Yerleştirme Kodu](<Ekran Görüntüleri/4.png>)
+*Şekil 3.1: `rank(ctrb(A, B)) = 4` doğrulaması ve `place` komutu ile kapalı çevrim kurulumu (`Ekran Görüntüleri/4.png`).*
 
-![MIMO Kapalı Çevrim Basamak Tepkisi](5.png)
-*Şekil 3.2: Kapalı Çevrim Basamak Tepkisi (`step(sys_cl)`). Sistem 6–7 saniyede kararlı hale geliyor ancak kalıcı durum hatası mevcut (`5.png`).*
+![MIMO Kapalı Çevrim Basamak Tepkisi](<Ekran Görüntüleri/5.png>)
+*Şekil 3.2: Kapalı Çevrim Basamak Tepkisi (`step(sys_cl)`). Sistem 6–7 saniyede kararlı hale geliyor ancak kalıcı durum hatası mevcut (`Ekran Görüntüleri/5.png`).*
 
-![Açık ve Kapalı Çevrim Karşılaştırması](6.png)
-*Şekil 3.3: Açık Çevrim (`step(sys)`) ve Kapalı Çevrim (`step(sys_cl)`) tepkilerinin ölçek karşılaştırması (`6.png`).*
+![Açık ve Kapalı Çevrim Karşılaştırması](<Ekran Görüntüleri/6.png>)
+*Şekil 3.3: Açık Çevrim (`step(sys)`) ve Kapalı Çevrim (`step(sys_cl)`) tepkilerinin ölçek karşılaştırması (`Ekran Görüntüleri/6.png`).*
 
 ### Slayt İçin Özet
 
@@ -174,11 +174,11 @@ legend('Nbar Olmadan', 'Nbar ile')
 
 ### Ekran Görüntüleri
 
-![SISO ve Nbar Hesabı Kodu](7.png)
-*Şekil 4.1: SISO basınç modelinin ayrılması ve $\bar{N}$ ön kazancının MATLAB üzerinde hesaplanması (`7.png`).*
+![SISO ve Nbar Hesabı Kodu](<Ekran Görüntüleri/7.png>)
+*Şekil 4.1: SISO basınç modelinin ayrılması ve $\bar{N}$ ön kazancının MATLAB üzerinde hesaplanması (`Ekran Görüntüleri/7.png`).*
 
-![Nbar Öncesi ve Sonrası Kıyaslama](8.png)
-*Şekil 4.2: Kıyaslamalı Grafik 1 — $\bar{N}$ Öncesi vs. Sonrası (`step(sys_cl1, sys_nbar)`). Mavi eğri ~26'ya oturarak büyük kalıcı durum hatası bırakırken, turuncu $\bar{N}$ eğrisi tam `1` hedefine oturmaktadır (`8.png`).*
+![Nbar Öncesi ve Sonrası Kıyaslama](<Ekran Görüntüleri/8.png>)
+*Şekil 4.2: Kıyaslamalı Grafik 1 — $\bar{N}$ Öncesi vs. Sonrası (`step(sys_cl1, sys_nbar)`). Mavi eğri ~26'ya oturarak büyük kalıcı durum hatası bırakırken, turuncu $\bar{N}$ eğrisi tam `1` hedefine oturmaktadır (`Ekran Görüntüleri/8.png`).*
 
 ### Slayt İçin Özet
 
@@ -221,11 +221,11 @@ legend('Nbar', 'Integral Etki')
 
 ### Ekran Görüntüleri
 
-![Genişletilmiş Sistem ve İntegral Etki Kodu](9.png)
-*Şekil 5.1: Genişletilmiş $5\times 5$ sistemin kurulması, kontrol edilebilirlik testi (`rank = 5`) ve `K_aug` hesabı (`9.png`).*
+![Genişletilmiş Sistem ve İntegral Etki Kodu](<Ekran Görüntüleri/9.png>)
+*Şekil 5.1: Genişletilmiş $5\times 5$ sistemin kurulması, kontrol edilebilirlik testi (`rank = 5`) ve `K_aug` hesabı (`Ekran Görüntüleri/9.png`).*
 
-![Nbar ve İntegral Etki Kıyaslaması](10.png)
-*Şekil 5.2: Kıyaslamalı Grafik 2 — $\bar{N}$ vs. İntegral Etki (`step(sys_nbar, sys_int)`). Her iki sistem de `1`'e oturuyor ancak ~%68 gibi yüksek bir aşım gözlemleniyor (`10.png`).*
+![Nbar ve İntegral Etki Kıyaslaması](<Ekran Görüntüleri/10.png>)
+*Şekil 5.2: Kıyaslamalı Grafik 2 — $\bar{N}$ vs. İntegral Etki (`step(sys_nbar, sys_int)`). Her iki sistem de `1`'e oturuyor ancak ~%68 gibi yüksek bir aşım gözlemleniyor (`Ekran Görüntüleri/10.png`).*
 
 ### Slayt İçin Özet
 
@@ -270,14 +270,14 @@ stepinfo(sys_int2)
 
 ### Ekran Görüntüleri
 
-![Sıfır Tespiti ve Kutup-Sıfır İptali Kodu](11.png)
-*Şekil 6.1: `tzero(sys_int)` ile $-0.2856$ sıfırının doğrulanması ve kutup-sıfır iptali kodları (`11.png`).*
+![Sıfır Tespiti ve Kutup-Sıfır İptali Kodu](<Ekran Görüntüleri/11.png>)
+*Şekil 6.1: `tzero(sys_int)` ile $-0.2856$ sıfırının doğrulanması ve kutup-sıfır iptali kodları (`Ekran Görüntüleri/11.png`).*
 
-![Final Sistem stepinfo Çıktısı](12Extra.png)
-*Şekil 6.2: `stepinfo(sys_int2)` sayısal doğrulama çıktısı — Aşım: %1.93, Yerleşme Süresi: 4.62 sn, Yükselme Süresi: 2.87 sn (`12Extra.png`).*
+![Final Sistem stepinfo Çıktısı](<Ekran Görüntüleri/12Extra.png>)
+*Şekil 6.2: `stepinfo(sys_int2)` sayısal doğrulama çıktısı — Aşım: %1.93, Yerleşme Süresi: 4.62 sn, Yükselme Süresi: 2.87 sn (`Ekran Görüntüleri/12Extra.png`).*
 
-![İptal Öncesi ve Sonrası Kıyaslama](12.png)
-*Şekil 6.3: Kıyaslamalı Grafik 3 — İptal Öncesi vs. Sonrası (`step(sys_int, sys_int2)`). Aşım %68'den %1.93'e inmiştir (`12.png`).*
+![İptal Öncesi ve Sonrası Kıyaslama](<Ekran Görüntüleri/12.png>)
+*Şekil 6.3: Kıyaslamalı Grafik 3 — İptal Öncesi vs. Sonrası (`step(sys_int, sys_int2)`). Aşım %68'den %1.93'e inmiştir (`Ekran Görüntüleri/12.png`).*
 
 ### Slayt İçin Özet
 
@@ -305,8 +305,8 @@ legend('Nbar (On Kazanc)', 'Standart Integral Etki', 'Kutup-Sifir Iptalli Integr
 
 ### Ekran Görüntüleri
 
-![Final Karşılaştırma Grafiği](13.png)
-*Şekil 7.1: Final Kıyaslamalı Grafik — $\bar{N}$, Standart İntegral Etki ve Kutup-Sıfır İptalli Final İntegral Kontrolcü tepkilerinin karşılaştırılması (`13.png`).*
+![Final Karşılaştırma Grafiği](<Ekran Görüntüleri/13.png>)
+*Şekil 7.1: Final Kıyaslamalı Grafik — $\bar{N}$, Standart İntegral Etki ve Kutup-Sıfır İptalli Final İntegral Kontrolcü tepkilerinin karşılaştırılması (`Ekran Görüntüleri/13.png`).*
 
 ### Performans Karşılaştırma Tablosu (Rapor ve Slayt İçin)
 
