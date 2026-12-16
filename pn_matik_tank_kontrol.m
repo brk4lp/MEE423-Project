@@ -1,7 +1,4 @@
-%% Pnomatik Gaz Tanki Kontrolu
-% Durum uzayi modeli, acik cevrim analizi, kutup yerlestirme, Nbar (on kazanc),
-% integral etki ve kutup-sifir iptali. Rapor ve sunum kaynak dosyasi:
-% pn_matik_tank_kontrol_rapor_ve_sunum_kaynak_dosyas.md
+%% Pneumatik Gaz Tanki Kontrolu
 
 %% 1. Sistemin Fiziksel Tanimi ve Durum Uzayi Modeli
 clear; clc;
